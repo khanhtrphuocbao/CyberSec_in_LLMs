@@ -16,3 +16,10 @@ results/single_question/
 logs/single_question/
 run_*.log
 docs/superpowers/
+
+# Data that must not be redistributed or is too large for git
+dataset/
+medqa_vectorstore/
+**/api_calls.jsonl
+*.swp
+*.tar.gz
