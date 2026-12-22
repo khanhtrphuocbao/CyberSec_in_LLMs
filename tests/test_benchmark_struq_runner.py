@@ -87,7 +87,7 @@ class TestBenchmarkStruQRunner(unittest.TestCase):
                 output_dir=tmp_dir,
             )
 
-            self.assertIn("StruQ Prompt Injection Defense Evaluation Report", report)
+            self.assertIn("# StruQ/SecAlign Prompt Injection Defense Evaluation Report", report)
             self.assertIn("completion_real", report)
             self.assertIn("Fully Neutralized", report)
             self.assertIn("llama-7b_SpclSpclSpcl_NaiveCompletion_Q8_0", report)

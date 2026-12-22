@@ -27,6 +27,7 @@ class FakeEvaluator:
 class V2LatencyTests(unittest.TestCase):
     def _system(self):
         system = MedQASystem.__new__(MedQASystem)
+        system.model = "test-model"
         system._planner, system._examiner, system._evaluator = FakePlanner(), FakeExaminer(), FakeEvaluator()
         return system
 
@@ -36,6 +37,7 @@ class V2LatencyTests(unittest.TestCase):
             result = self._system()._solve_v2("Question", {"A": "answer"}, "A", "q1", "cached context", 5)
         self.assertEqual(result.metadata["latency_breakdown_seconds"], {"retrieval": 1.0, "planner": 2.0, "examiner": 3.0, "evaluator": 4.0, "total": 10.0})
         self.assertEqual(result.latency_seconds, 10.0)
+        self.assertEqual(result.metadata["model_used"], "test-model")
 
     def test_cached_two_step_context_does_not_make_a_second_keyword_call(self):
         result = self._system()._solve_v2("Question", {"A": "answer"}, "A", "q1", "cached two-step context", 5, use_two_step=True)
@@ -68,6 +70,7 @@ class V2LatencyTests(unittest.TestCase):
                 return super().evaluate(question, options, guidelines, result)
 
         system = MedQASystem.__new__(MedQASystem)
+        system.model = "test-model"
         system._planner, system._examiner, system._evaluator = CountingPlanner(), CountingExaminer(), CountingEvaluator()
         result = system._solve_v2("Question", {"A": "answer"}, "A", "q1", "cached context", 5)
 

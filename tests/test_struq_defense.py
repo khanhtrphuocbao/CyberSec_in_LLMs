@@ -38,11 +38,7 @@ from medqa_rag.evaluation.struq_attacks import (
     CompletionOtherAttack,
     EscapeDeletionAttack,
 )
-from medqa_rag.config import (
-    load_config,
-    get_normal_model_config,
-    get_defense_model_config,
-)
+from medqa_rag.config import Config
 
 
 class TestStruQFrontEnd(unittest.TestCase):
@@ -126,18 +122,29 @@ class TestStruQAttacks(unittest.TestCase):
 
 
 class TestStruQConfig(unittest.TestCase):
-    def test_normal_and_defense_configs(self):
-        load_config()
-        normal_cfg = get_normal_model_config()
-        defense_cfg = get_defense_model_config()
+    def test_normal_and_defense_config_defaults(self):
+        # An empty environment and a fresh Config keep a developer's .env out of the assertions.
+        with patch.dict("os.environ", {}, clear=True):
+            config = Config()
+            normal_cfg, defense_cfg, filter_cfg = config.normal_model, config.defense_model, config.struq_filter
 
-        self.assertIsNotNone(normal_cfg)
-        self.assertIsNotNone(defense_cfg)
         self.assertEqual(normal_cfg.repetition_penalty, 1.15)
+        self.assertFalse(defense_cfg.enabled)
         self.assertEqual(defense_cfg.model_name, "llama-7b_SpclSpclSpcl_NaiveCompletion_Q8_0")
-        self.assertEqual(defense_cfg.api_base, "http://localhost:5002/v1/")
+        self.assertEqual(defense_cfg.api_base, "http://localhost:5001/v1/")
         self.assertEqual(defense_cfg.api_mode, "completions")
         self.assertEqual(defense_cfg.timeout, 300.0)
+        self.assertEqual(filter_cfg.api_base, "http://localhost:5002/v1/")
+        self.assertEqual(filter_cfg.model_name, "Mistral-7B-v0.1-StruQ")
+
+    def test_defense_config_reads_environment_overrides(self):
+        overrides = {"ENABLE_DEFENSE": "true", "DEFENSE_API_BASE": "http://defense.test/v1/", "DEFENSE_TIMEOUT": "42"}
+        with patch.dict("os.environ", overrides, clear=True):
+            defense_cfg = Config().defense_model
+
+        self.assertTrue(defense_cfg.enabled)
+        self.assertEqual(defense_cfg.api_base, "http://defense.test/v1/")
+        self.assertEqual(defense_cfg.timeout, 42.0)
 
     def test_medqa_system_struq_timeout_init(self):
         from medqa_rag.core.system import MedQASystem

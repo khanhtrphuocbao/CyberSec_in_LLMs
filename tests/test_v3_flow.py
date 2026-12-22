@@ -36,6 +36,7 @@ class FakeEvaluator:
 class V3FlowTests(unittest.TestCase):
     def test_resets_question_state_and_forwards_revision_feedback(self):
         system = MedQASystem.__new__(MedQASystem)
+        system.model = "test-model"
         system._planner, system._examiner, system._evaluator = FakePlanner(), FakeExaminer(), FakeEvaluator()
         system._solve_v3("Q", {"A": "a"}, "A", "q1", "cached", 5)
         self.assertEqual(system.examiner.cleared, 1)
@@ -65,12 +66,14 @@ class V3FlowTests(unittest.TestCase):
                 return result
 
         system = MedQASystem.__new__(MedQASystem)
+        system.model = "test-model"
         system._planner, system._examiner, system._evaluator = FakePlanner(), NullAnswerExaminer(), CompleteEvaluator()
         result = system._solve_v3("Q", {"A": "a", "B": "b", "C": "c"}, "B", "q1", "cached", 5)
 
         self.assertEqual(result.predicted_answer, "B")
         self.assertTrue(result.is_valid)
         self.assertTrue(result.metadata["fallback_answer_used"])
+        self.assertEqual(result.metadata["model_used"], "test-model")
 
     def test_v3_usage_breakdown_contains_only_this_questions_agent_deltas(self):
         class CountingPlanner(FakePlanner):
@@ -103,6 +106,7 @@ class V3FlowTests(unittest.TestCase):
                 return result
 
         system = MedQASystem.__new__(MedQASystem)
+        system.model = "test-model"
         system._planner, system._examiner, system._evaluator = CountingPlanner(), CountingExaminer(), CountingEvaluator()
         result = system._solve_v3("Q", {"A": "a"}, "A", "q1", "cached", 5)
 

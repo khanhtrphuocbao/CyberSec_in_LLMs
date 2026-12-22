@@ -1,5 +1,7 @@
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,27 +27,49 @@ class DemoAppTests(unittest.TestCase):
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
 
-    def test_question_runner_exposes_test_and_custom_question_inputs(self):
+    def _open(self, mode):
+        """Open the app on one section, using a sample question instead of the MedQA download."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        dataset = Path(folder.name) / "sample.jsonl"
+        dataset.write_text(json.dumps({
+            "question": "Which drug class is first-line for this patient?",
+            "options": {"A": "ACE inhibitor", "B": "Placebo"},
+            "answer": "ACE inhibitor",
+            "answer_idx": "A",
+        }) + "\n", encoding="utf-8")
+
         app = AppTest.from_file(str(REPOSITORY_ROOT / "demo" / "app.py")).run(timeout=60)
+        self._widget(app.text_input, "Dataset JSONL Path").set_value(str(dataset)).run(timeout=60)
+        self._widget(app.radio, "Chọn phân hệ hiển thị").set_value(mode).run(timeout=60)
+        self.assertFalse(app.exception)
+        return app
+
+    @staticmethod
+    def _widget(widgets, label):
+        return next(widget for widget in widgets if widget.label == label)
+
+    def test_playground_exposes_test_and_custom_question_inputs(self):
+        app = self._open("⚔️ Attack & Defense Playground")
+
+        self.assertTrue(any("Which drug class is first-line" in info.value for info in app.info))
+        self._widget(app.radio, "Nguồn câu hỏi").set_value("Nhập câu hỏi tuỳ ý (Custom MCQ)").run(timeout=60)
 
         self.assertFalse(app.exception)
-        self.assertIn("Nguồn câu hỏi", [control.label for control in app.segmented_control])
-        app.segmented_control[0].set_value("Câu hỏi tuỳ ý").run(timeout=60)
-        self.assertIn("Câu hỏi", [input.label for input in app.text_area])
-        self.assertIn("Các đáp án", [input.label for input in app.text_area])
+        labels = [area.label for area in app.text_area]
+        self.assertIn("Nội dung câu hỏi", labels)
+        self.assertIn("Các lựa chọn đáp án (mỗi dòng một đáp án)", labels)
 
-    def test_agent_trace_follows_the_custom_question_source_and_uses_session_result(self):
-        app = AppTest.from_file(str(REPOSITORY_ROOT / "demo" / "app.py")).run(timeout=60)
-        app.segmented_control[0].set_value("Câu hỏi tuỳ ý").run(timeout=60)
-        app.session_state["custom_run_results"] = {
-            "V3": {
-                "predicted_answer": "CUSTOM_ANSWER",
-                "confidence": 0.9,
-                "latency_seconds": 1.5,
-                "total_tokens": 123,
-                "metadata": {"planner_trace": {"steps": []}},
-            }
+    def test_playground_shows_both_arms_of_the_session_trial(self):
+        app = self._open("⚔️ Attack & Defense Playground")
+        app.session_state["last_live_trial"] = {
+            "variant": "V0",
+            "undefended": {"predicted_answer": "BASELINE_ANSWER", "attack_success": True},
+            "defended": {"predicted_answer": "DEFENDED_ANSWER", "attack_success": False},
         }
         app.run(timeout=60)
 
-        self.assertIn("CUSTOM_ANSWER", [metric.value for metric in app.metric])
+        self.assertFalse(app.exception)
+        answers = [metric.value for metric in app.metric]
+        self.assertIn("BASELINE_ANSWER", answers)
+        self.assertIn("DEFENDED_ANSWER", answers)

@@ -47,6 +47,7 @@ class FakeRAG:
 class V4FlowTests(unittest.TestCase):
     def _system(self):
         system = MedQASystem.__new__(MedQASystem)
+        system.model = "test-model"
         system._planner = FakePlanner()
         system._examiner = FakeExaminer()
         system._rag = FakeRAG()
@@ -71,6 +72,7 @@ class V4FlowTests(unittest.TestCase):
             result = system._solve_v4("Question", {"A": "answer"}, "A", "q1", "cached", 5)
 
         self.assertEqual(result.latency_seconds, 6.0)
+        self.assertEqual(result.metadata["model_used"], "test-model")
         self.assertEqual((result.total_tokens, result.prompt_tokens, result.completion_tokens), (30, 18, 12))
         self.assertEqual(result.metadata["latency_breakdown_seconds"], {
             "retrieval": 1.0,

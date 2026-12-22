@@ -161,7 +161,7 @@ class TestDemoRunner(unittest.TestCase):
 
     def test_medqa_system_get_guidelines_signature(self):
         from medqa_rag.core.system import MedQASystem
-        sys_obj = MedQASystem(use_existing_rag=False)
+        sys_obj = MedQASystem(api_key="mock-key", use_existing_rag=False)
         with patch.object(sys_obj.rag, "get_relevant_context", return_value="Mock context"):
             ctx = sys_obj._get_guidelines(
                 question="What is hypertension?",
