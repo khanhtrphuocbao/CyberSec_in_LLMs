@@ -1,5 +1,6 @@
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from demo.runner import build_variant_command, run_custom_variant
 
@@ -35,18 +36,17 @@ class DemoRunnerTests(unittest.TestCase):
                 calls["solve"] = kwargs
                 return FakeResult()
 
-        result = run_custom_variant(
-            "V3",
-            question="Which finding is most likely?",
-            options={"A": "First", "B": "Second"},
-            top_k=3,
-            two_step_retrieval=True,
-            environment={"OPENAI_API_KEY": "test-key"},
-            config_loader=lambda: calls.setdefault("config_loaded", True),
-            system_factory=FakeSystem,
-        )
+        with mock.patch("medqa_rag.core.system.MedQASystem", FakeSystem):
+            result = run_custom_variant(
+                "v3",
+                question="  Which finding is most likely?  ",
+                options={"A": "First", "B": "Second"},
+                top_k=3,
+                two_step_retrieval=True,
+            )
 
-        self.assertEqual(calls["init"], {"api_key": "test-key", "use_two_step_retrieval": True})
+        self.assertTrue(calls["init"]["use_two_step_retrieval"])
+        self.assertFalse(calls["init"]["use_struq"])
         self.assertEqual(calls["solve"], {
             "question": "Which finding is most likely?",
             "options": {"A": "First", "B": "Second"},
@@ -55,5 +55,6 @@ class DemoRunnerTests(unittest.TestCase):
             "variant": "V3",
             "top_k": 3,
             "use_two_step_retrieval": True,
+            "use_struq": False,
         })
         self.assertEqual(result["predicted_answer"], "B")
