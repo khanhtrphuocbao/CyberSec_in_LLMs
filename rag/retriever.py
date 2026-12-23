@@ -39,26 +39,31 @@ warnings.filterwarnings("ignore", category=UserWarning, module="langchain_commun
 
 # Patch torch.compile for ModernPubMedBERT compatibility with Python 3.12
 # Must be before importing HuggingFaceEmbeddings
-import torch
-_orig_compile = torch.compile
+# torch is only needed for local HuggingFace embeddings, not for API embeddings.
+try:
+    import torch
+except ImportError:
+    torch = None
+
 
 class _TorchCompilePatch:
     """Wrapper for torch.compile that handles Python 3.12 Dynamo limitations."""
+    def __init__(self, compile_fn):
+        self._compile = compile_fn
+
     def __call__(self, model_or_options=None, *args, **kwargs):
         if isinstance(model_or_options, type) or callable(model_or_options):
             # Direct call: @torch.compile or torch.compile(model, ...)
-            model = model_or_options
             try:
-                return _orig_compile(model, *args, **kwargs)
+                return self._compile(model_or_options, *args, **kwargs)
             except (RuntimeError, TypeError):
-                return model
-        else:
-            # Decorator with options: @torch.compile(dynamic=True)
-            # Return identity decorator
-            return lambda fn: fn
+                return model_or_options
+        # Decorator with options: @torch.compile(dynamic=True)
+        return lambda fn: fn
 
-_torch_patch = _TorchCompilePatch()
-torch.compile = _torch_patch
+
+if torch is not None:
+    torch.compile = _TorchCompilePatch(torch.compile)
 
 # LangChain components
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -137,6 +142,8 @@ class MedQA_RAG:
 
         # Initialize embeddings — priority: HuggingFace > LAN endpoint > real OpenAI
         if use_huggingface and HF_EMBEDDINGS_AVAILABLE:
+            if torch is None:
+                raise ImportError("Local HuggingFace embeddings need: pip install torch sentence-transformers")
             device = "cuda" if torch.cuda.is_available() else "cpu"
             model_kwargs = {"device": device}
             if self.hf_token:

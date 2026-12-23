@@ -1,0 +1,10 @@
+# Enough to run the test suite. Local HuggingFace embeddings also need requirements.txt.
+openai
+python-dotenv
+tqdm
+chromadb
+langchain-core
+langchain-community
+langchain-text-splitters
+pytest
+-r demo/requirements.txt
