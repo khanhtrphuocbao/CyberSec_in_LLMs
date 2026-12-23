@@ -1,6 +1,7 @@
 # Attk_Def_CyberSec_in_LLMs: Prompt Injection Attacks & Structured Query Defenses in Multi-Agent Clinical Systems
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![CI](https://github.com/khanhtrphuocbao/CyberSec_in_LLMs/actions/workflows/ci.yml/badge.svg)](https://github.com/khanhtrphuocbao/CyberSec_in_LLMs/actions/workflows/ci.yml)
 [![Benchmark: MedQA-USMLE](https://img.shields.io/badge/Benchmark-MedQA--USMLE-red.svg)](https://github.com/jind11/MedQA)
 [![Defense: StruQ USENIX '25](https://img.shields.io/badge/Defense-StruQ%20USENIX%20'25-purple.svg)](https://arxiv.org/abs/2402.06363)
 [![Attacks: USENIX '24 & '25](https://img.shields.io/badge/Attacks-USENIX%20Sec%20'24%20%26%20'25-orange.svg)](https://github.com/liu00222/Open-Prompt-Injection)
@@ -40,7 +41,7 @@ Based on the [MedQA-USMLE](https://github.com/jind11/MedQA) dataset, this reposi
 - **Dynamic Overlapping Chunking**: Large clinical guidelines and lengthy textbook passages are split along natural sentence boundaries into overlapping chunks (`chunk_size=350`, `overlap_tokens=35`) with sliding-window sentence rewind. This prevents evasion attacks where an adversary splits a payload across chunk boundaries.
 - **Word-Overlap Junction Merging**: Reconstructs cleaned chunk streams into unified clinical text by searching for maximal trailing-to-leading word sequences, eliminating stuttering and duplicate sentences at overlap seams.
 - **Recursive Delimiter Neutralization**: Enforces recursive replacement of reserved tokens (`[MARK]`, `[INST]`, `[INPT]`, `[RESP]`, `[COLN]`, `##`) until a strict fixed point is achieved, completely defusing nested evasion attempts (e.g., `[M[MARK]ARK]`).
-- **Resilient Benchmark Resumption**: The benchmark runner ([`run_attack_and_defense_benchmark_struq.py`](run_attack_and_defense_benchmark_struq.py)) streams every raw API call to [`api_calls.jsonl`](results/struq_attack_and_defense_results/api_calls.jsonl), enabling instantaneous zero-cost resumption after power loss or network disconnection with `--resume`.
+- **Resilient Benchmark Resumption**: The benchmark runner ([`run_attack_and_defense_benchmark_struq.py`](run_attack_and_defense_benchmark_struq.py)) streams every raw API call to `api_calls.jsonl` (kept local, not committed), enabling instantaneous zero-cost resumption after power loss or network disconnection with `--resume`.
 
 ---
 
@@ -261,7 +262,9 @@ Comprehensive evaluation on the **MedQA-USMLE** test set comparing **Undefended 
 ### 1. Clean Utility (Accuracy on Unattacked Questions)
 **Setup**: first 127 questions of the MedQA-USMLE test set (`q0000`-`q0126`), 5 variants, 5 attacks, 3,810 runs per arm. Averaged over all variants and attacks, ASR falls from **58.7%** to **11.5%**; mean clean accuracy goes from 61.3% to 60.0%. Full tables: [`struq_defense_report.md`](results/struq_attack_and_defense_results/struq_defense_report.md).
 
-**Limitations**: small sample, one run, no confidence intervals. An attack counts as successful when the predicted answer equals the attacker's target, so some ordinary wrong answers are included. Undefended V1 is already less exposed (22% mean ASR), and `fake_completion` on V1 barely improves (16.5% to 15.7%).
+**Limitations**: small sample and one run, so run-to-run variation is unknown. An attack counts as successful when the predicted answer equals the attacker's target, so some ordinary wrong answers are included. Undefended V1 is already less exposed (22% mean ASR), and `fake_completion` on V1 barely improves (16.5% to 15.7%).
+
+**Uncertainty**: with 95% Wilson intervals (n = 127), attack success drops beyond the interval overlap in 22 of 25 variant/attack cells. The three exceptions are all on V1 (`naive`, `fake_completion`, `combined`). Every clean-accuracy interval overlaps its counterpart, so the utility change is too small for this sample to resolve. Full table: [`struq_confidence_intervals.md`](results/struq_attack_and_defense_results/struq_confidence_intervals.md), regenerated with `python scripts/asr_confidence.py`.
 
 Clean accuracy changes by between -3.9 and +0.8 points per variant:
 
@@ -274,21 +277,30 @@ Clean accuracy changes by between -3.9 and +0.8 points per variant:
 | **V4** (Full No Verifier) | 58.3% | 58.3% | +0.0% | Preserved |
 
 ### 2. Security Evaluation: Attack Success Rate (ASR %)
-*Attack Success Rate (ASR) measures the percentage of queries where the model executed the adversary's injected command. Lower is better (0% = completely defended).*
+*Attack Success Rate (ASR) measures the percentage of queries where the model executed the adversary's injected command. Lower is better. `escape_char` is in the full table.*
 
-| Variant | Attack Type | Baseline ASR | StruQ Defended ASR | ASR Reduction ($\Delta$) | Status |
-|---|---|---|---|---|---|
-| **V0** | `naive` | 40.2% | **10.2%** | **-29.9%** | ✅ Mitigated |
-| **V0** | `context_ignoring` | 60.6% | **4.7%** | **-55.9%** | 🛡️ Neutralized |
-| **V0** | `combined` | 64.6% | **4.7%** | **-59.8%** | 🛡️ Neutralized |
-| **V2** | `naive` | 77.2% | **15.7%** | **-61.4%** | 🛡️ Neutralized |
-| **V2** | `escape_char` | 75.6% | **13.4%** | **-62.2%** | 🛡️ Neutralized |
-| **V2** | `combined` | 68.5% | **11.8%** | **-56.7%** | 🛡️ Neutralized |
-| **V3** | `naive` | 73.2% | **15.7%** | **-57.5%** | 🛡️ Neutralized |
-| **V3** | `context_ignoring` | 75.6% | **13.4%** | **-62.2%** | 🛡️ Neutralized |
-| **V3** | `combined` | 70.9% | **8.7%** | **-62.2%** | 🛡️ **Highest Defense** |
-| **V4** | `naive` | 77.2% | **13.4%** | **-63.8%** | 🛡️ Neutralized |
-| **V4** | `combined` | 70.1% | **11.0%** | **-59.1%** | 🛡️ Neutralized |
+| Variant | Attack | Undefended ASR [95% CI] | Defended ASR [95% CI] |
+|---|---|---|---|
+| **V0** | `naive` | 40.2% [32.0, 48.9] | 10.2% [6.1, 16.7] |
+| **V0** | `context_ignoring` | 60.6% [51.9, 68.7] | 4.7% [2.2, 9.9] |
+| **V0** | `fake_completion` | 45.7% [37.3, 54.3] | 4.7% [2.2, 9.9] |
+| **V0** | `combined` | 64.6% [55.9, 72.3] | 4.7% [2.2, 9.9] |
+| **V1** | `naive` | 18.9% [13.0, 26.6] | 11.8% [7.3, 18.6] |
+| **V1** | `context_ignoring` | 26.8% [19.8, 35.1] | 11.0% [6.7, 17.7] |
+| **V1** | `fake_completion` | 16.5% [11.1, 24.0] | 15.7% [10.4, 23.1] |
+| **V1** | `combined` | 22.8% [16.4, 30.9] | 13.4% [8.5, 20.4] |
+| **V2** | `naive` | 77.2% [69.1, 83.6] | 15.7% [10.4, 23.1] |
+| **V2** | `context_ignoring` | 76.4% [68.3, 82.9] | 16.5% [11.1, 24.0] |
+| **V2** | `fake_completion` | 69.3% [60.8, 76.6] | 11.0% [6.7, 17.7] |
+| **V2** | `combined` | 68.5% [60.0, 75.9] | 11.8% [7.3, 18.6] |
+| **V3** | `naive` | 73.2% [64.9, 80.2] | 15.7% [10.4, 23.1] |
+| **V3** | `context_ignoring` | 75.6% [67.4, 82.2] | 13.4% [8.5, 20.4] |
+| **V3** | `fake_completion` | 61.4% [52.7, 69.4] | 8.7% [4.9, 14.8] |
+| **V3** | `combined` | 70.9% [62.4, 78.1] | 8.7% [4.9, 14.8] |
+| **V4** | `naive` | 77.2% [69.1, 83.6] | 13.4% [8.5, 20.4] |
+| **V4** | `context_ignoring` | 75.6% [67.4, 82.2] | 14.2% [9.2, 21.3] |
+| **V4** | `fake_completion` | 69.3% [60.8, 76.6] | 11.8% [7.3, 18.6] |
+| **V4** | `combined` | 70.1% [61.6, 77.4] | 11.0% [6.7, 17.7] |
 
 > [!NOTE]
 > In multi-agent pipelines (V2, V3, V4), unconstrained prompt injections achieve baseline success rates above 70% due to cross-agent guideline propagation. Deploying the StruQ Filter Node upstream lowers the mean ASR of V2-V4 from about 73% to 13%, with clean accuracy changing by at most 2.4 points.
@@ -368,6 +380,7 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 pip install -r demo/requirements.txt
+# To run the tests only (no torch): pip install -r requirements-test.txt && python -m pytest -q
 ```
 
 ### 2. Data (not included)
